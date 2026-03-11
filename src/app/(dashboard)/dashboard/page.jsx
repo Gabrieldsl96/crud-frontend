@@ -10,7 +10,7 @@ import Link from "next/link";
  */
 export default function DashboardPage() {
   const user = useAuthStore((state) => state.user);
-  const isAdmin = user?.role === "ADMIN";
+  const isAdmin = user?.role === "ADMIN" || user?.role === "SUPERADMIN";
 
   return (
     <div className="flex flex-col gap-6">
@@ -35,7 +35,11 @@ export default function DashboardPage() {
             <p className="text-gray-500 text-sm">{user?.email}</p>
             <span
               className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full mt-1 ${
-                isAdmin ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"
+                user?.role === "SUPERADMIN"
+                  ? "bg-red-100 text-red-700"
+                  : user?.role === "ADMIN"
+                  ? "bg-purple-100 text-purple-700"
+                  : "bg-blue-100 text-blue-700"
               }`}
             >
               {ROLE_LABELS[user?.role] ?? user?.role}
@@ -46,6 +50,7 @@ export default function DashboardPage() {
 
       {/* Quick actions */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
+        {isAdmin && (
         <Link
           href="/users"
           className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 hover:shadow-md transition-shadow group"
@@ -56,10 +61,9 @@ export default function DashboardPage() {
             </svg>
           </div>
           <h3 className="font-semibold text-gray-800 text-sm">Usuários</h3>
-          <p className="text-gray-400 text-xs mt-1">
-            {isAdmin ? "Gerenciar todos os usuários" : "Ver perfis de usuários"}
-          </p>
+          <p className="text-gray-400 text-xs mt-1">Gerenciar todos os usuários</p>
         </Link>
+        )}
 
         <Link
           href={`/users/${user?.id}`}

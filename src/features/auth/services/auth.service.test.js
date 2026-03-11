@@ -44,8 +44,8 @@ describe("auth.service", () => {
       const mockData = { accessToken: "novo-access", refreshToken: "novo-refresh" };
       api.post.mockResolvedValue({ data: { data: mockData } });
 
-      const result = await refreshToken();
-      expect(api.post).toHaveBeenCalledWith("/auth/refresh");
+      const result = await refreshToken("meu-refresh-token");
+      expect(api.post).toHaveBeenCalledWith("/auth/refresh", { refreshToken: "meu-refresh-token" });
       expect(result).toEqual(mockData);
     });
   });

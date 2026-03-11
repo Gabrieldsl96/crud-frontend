@@ -1,6 +1,6 @@
 # 📋 Exemplos de Request e Response — API de Usuários
 
-> **Base URL:** `http://localhost:3000` > **Autenticação:** `Authorization: Bearer <accessToken>`
+> **Base URL:** `http://localhost:3000` > **Autenticação em 2 camadas:** `X-API-Key: sk-<key>` (obrigatório em todos os endpoints exceto infra) + `Authorization: Bearer <jwt>` (obrigatório nas rotas protegidas)
 > Todos os bodies devem incluir `Content-Type: application/json`
 
 ---
@@ -9,7 +9,39 @@
 
 - [Autenticação](#autenticação)
 - [Usuários](#usuários)
+- [API Keys](#api-keys)
 - [Webhooks](#webhooks)
+
+---
+
+## Primeiro uso — fluxo recomendado
+
+Antes de qualquer chamada, a aplicação precisa ter uma API Key válida. Fluxo inicial:
+
+```bash
+# 1. Fazer seed do SUPERADMIN (uma vez, em ambiente dev/staging)
+npm run db:seed
+
+# 2. O SUPERADMIN faz login para obter um JWT
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: sk-<api-key-existente>" \
+  -d '{ "email": "superadmin@empresa.com", "password": "<senha-superadmin>" }'
+# Anote o accessToken da resposta
+
+# 3. SUPERADMIN cria uma API Key para o app frontend
+curl -X POST http://localhost:3000/api-keys \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: sk-<api-key-existente>" \
+  -H "Authorization: Bearer <accessToken-superadmin>" \
+  -d '{ "name": "Frontend Web App", "scopes": ["read:users", "write:users"] }'
+# Anote o campo key (sk-...) — exibido somente uma vez!
+
+# 4. Configure a variável de ambiente no app
+export API_KEY="sk-a1b2c3d..."
+
+# 5. Agora todas las chamadas do app incluem X-API-Key
+```
 
 ---
 
@@ -17,29 +49,36 @@
 
 ### Registrar usuário USER — `POST /auth/register`
 
+> Sempre cria com role `USER`. Não requer JWT, mas requer `X-API-Key`.
+
 **curl:**
 
 ```bash
 curl -X POST http://localhost:3000/auth/register \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: sk-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2" \
   -d '{
     "name": "João Silva",
     "email": "joao@email.com",
-    "password": "Senha@Forte123",
-    "role": "USER"
+    "password": "Senha@Forte123"
   }'
 ```
 
 **JavaScript (Axios):**
 
 ```js
-const res = await axios.post("/auth/register", {
-  name: "João Silva",
-  email: "joao@email.com",
-  password: "Senha@Forte123",
-  role: "USER",
-});
-// res.data.data => { id, name, email, role, createdAt, updatedAt }
+const res = await axios.post(
+  "/auth/register",
+  {
+    name: "João Silva",
+    email: "joao@email.com",
+    password: "Senha@Forte123",
+  },
+  {
+    headers: { "X-API-Key": process.env.API_KEY },
+  }
+);
+// res.data.data => { id, name, email, role: "USER", createdAt, updatedAt }
 ```
 
 **JSON do Request:**
@@ -48,8 +87,7 @@ const res = await axios.post("/auth/register", {
 {
   "name": "João Silva",
   "email": "joao@email.com",
-  "password": "Senha@Forte123",
-  "role": "USER"
+  "password": "Senha@Forte123"
 }
 ```
 
@@ -96,55 +134,32 @@ const res = await axios.post("/auth/register", {
 
 ---
 
-### Registrar usuário ADMIN — `POST /auth/register`
-
-**JSON do Request:**
-
-```json
-{
-  "name": "Admin Principal",
-  "email": "admin@empresa.com",
-  "password": "Admin@Forte456",
-  "role": "ADMIN"
-}
-```
-
-**Resposta 201 Created:**
-
-```json
-{
-  "success": true,
-  "data": {
-    "id": "b4c9f3d2-6e5a-4f7g-8b2c-3d4e5f6a7b8c",
-    "name": "Admin Principal",
-    "email": "admin@empresa.com",
-    "role": "ADMIN",
-    "createdAt": "2026-03-10T14:00:00.000Z",
-    "updatedAt": "2026-03-10T14:00:00.000Z"
-  },
-  "message": "Usuário criado com sucesso"
-}
-```
-
----
-
 ### Login — `POST /auth/login`
+
+> Não requer JWT, mas requer `X-API-Key`.
 
 **curl:**
 
 ```bash
 curl -X POST http://localhost:3000/auth/login \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: sk-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2" \
   -d '{ "email": "joao@email.com", "password": "Senha@Forte123" }'
 ```
 
 **JavaScript (Axios):**
 
 ```js
-const res = await axios.post("/auth/login", {
-  email: "joao@email.com",
-  password: "Senha@Forte123",
-});
+const res = await axios.post(
+  "/auth/login",
+  {
+    email: "joao@email.com",
+    password: "Senha@Forte123",
+  },
+  {
+    headers: { "X-API-Key": process.env.API_KEY },
+  }
+);
 const { accessToken, refreshToken, expiresIn, user } = res.data.data;
 // Armazenar accessToken em memória e refreshToken em httpOnly cookie
 ```
@@ -205,15 +220,22 @@ const { accessToken, refreshToken, expiresIn, user } = res.data.data;
 ```bash
 curl -X POST http://localhost:3000/auth/refresh \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: sk-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2" \
   -d '{ "refreshToken": "eyJhbGciOi..." }'
 ```
 
 **JavaScript (Axios):**
 
 ```js
-const res = await axios.post("/auth/refresh", {
-  refreshToken: storedRefreshToken,
-});
+const res = await axios.post(
+  "/auth/refresh",
+  {
+    refreshToken: storedRefreshToken,
+  },
+  {
+    headers: { "X-API-Key": process.env.API_KEY },
+  }
+);
 const { accessToken, refreshToken } = res.data.data;
 // Substituir os tokens armazenados pelos novos
 ```
@@ -240,6 +262,7 @@ const { accessToken, refreshToken } = res.data.data;
 
 ```bash
 curl -X POST http://localhost:3000/auth/logout \
+  -H "X-API-Key: sk-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2" \
   -H "Authorization: Bearer eyJhbGciOi..."
 ```
 
@@ -250,7 +273,10 @@ await axios.post(
   "/auth/logout",
   {},
   {
-    headers: { Authorization: `Bearer ${accessToken}` },
+    headers: {
+      "X-API-Key": process.env.API_KEY,
+      Authorization: `Bearer ${accessToken}`,
+    },
   }
 );
 // Limpar tokens do armazenamento local
@@ -270,12 +296,15 @@ await axios.post(
 
 ## Usuários
 
-### Listar usuários (ADMIN) — `GET /users`
+> Todos os exemplos abaixo usam `X-API-Key` (obrigatório) + `Authorization: Bearer` (JWT).
+
+### Listar usuários (ADMIN ou SUPERADMIN) — `GET /users`
 
 **curl:**
 
 ```bash
 curl -X GET "http://localhost:3000/users?page=1&limit=20" \
+  -H "X-API-Key: sk-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2" \
   -H "Authorization: Bearer <adminAccessToken>"
 ```
 
@@ -284,7 +313,10 @@ curl -X GET "http://localhost:3000/users?page=1&limit=20" \
 ```js
 const res = await axios.get("/users", {
   params: { page: 1, limit: 20 },
-  headers: { Authorization: `Bearer ${adminToken}` },
+  headers: {
+    "X-API-Key": process.env.API_KEY,
+    Authorization: `Bearer ${adminToken}`,
+  },
 });
 const { users, total, page, limit, totalPages } = res.data.data;
 ```
@@ -339,6 +371,7 @@ const { users, total, page, limit, totalPages } = res.data.data;
 
 ```bash
 curl -X GET http://localhost:3000/users/a3f8e2b1-5c4d-4e6f-9a1b-2c3d4e5f6a7b \
+  -H "X-API-Key: sk-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2" \
   -H "Authorization: Bearer <accessToken>"
 ```
 
@@ -346,7 +379,10 @@ curl -X GET http://localhost:3000/users/a3f8e2b1-5c4d-4e6f-9a1b-2c3d4e5f6a7b \
 
 ```js
 const res = await axios.get(`/users/${userId}`, {
-  headers: { Authorization: `Bearer ${accessToken}` },
+  headers: {
+    "X-API-Key": process.env.API_KEY,
+    Authorization: `Bearer ${accessToken}`,
+  },
 });
 const user = res.data.data;
 ```
@@ -366,6 +402,158 @@ const user = res.data.data;
   },
   "message": "Usuário encontrado"
 }
+```
+
+---
+
+## API Keys
+
+> Todas as operações de API Keys requerem `X-API-Key` + JWT com role **SUPERADMIN**.
+
+### Criar API Key — `POST /api-keys`
+
+> Somente SUPERADMIN. A chave raw é retornada **uma única vez**.
+
+**curl:**
+
+```bash
+curl -X POST http://localhost:3000/api-keys \
+  -H "X-API-Key: sk-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2" \
+  -H "Authorization: Bearer <superadminAccessToken>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "App React Production",
+    "scopes": ["read:users", "write:users"],
+    "expiresAt": "2027-01-01T00:00:00.000Z"
+  }'
+```
+
+**JavaScript (Axios):**
+
+```js
+const res = await axios.post(
+  "/api-keys",
+  {
+    name: "App React Production",
+    scopes: ["read:users", "write:users"],
+    expiresAt: "2027-01-01T00:00:00.000Z",
+  },
+  {
+    headers: {
+      "X-API-Key": process.env.API_KEY,
+      Authorization: `Bearer ${superadminAccessToken}`,
+    },
+  }
+);
+
+const { key, prefix, id } = res.data.data;
+// ⚠️  Salve `key` agora — nunca será exibida novamente!
+console.log("Sua API Key:", key); // sk-a1b2c3d...
+```
+
+**Resposta 201 Created:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "c5d8e3f4-7a6b-4c8d-9e0f-1a2b3c4d5e6f",
+    "name": "App React Production",
+    "key": "sk-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2",
+    "prefix": "sk-a1b2c3d",
+    "scopes": ["read:users", "write:users"],
+    "expiresAt": "2027-01-01T00:00:00.000Z",
+    "revoked": false,
+    "createdAt": "2026-03-11T12:00:00.000Z"
+  },
+  "message": "API Key criada com sucesso. Guarde a chave agora — ela não será exibida novamente."
+}
+```
+
+---
+
+### Configurar Axios com X-API-Key no app frontend/backend
+
+```js
+import axios from "axios";
+
+// Configurar Axios para sempre incluir X-API-Key (e JWT quando disponível)
+const api = axios.create({
+  baseURL: "http://localhost:3000",
+  headers: {
+    "X-API-Key": process.env.API_KEY, // sk-a1b2c3d...
+    "Content-Type": "application/json",
+  },
+});
+
+// Para requisições protegidas (usuário logado), adicionar JWT no interceptor:
+api.interceptors.request.use((config) => {
+  const token = getAccessToken(); // obter do armazenamento local
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// Agora todas as chamadas incluem X-API-Key automaticamente
+const { data } = await api.get("/users");
+const user = await api.get(`/users/${id}`);
+await api.put(`/users/${id}`, { name: "Novo Nome" });
+```
+
+---
+
+### Listar API Keys — `GET /api-keys` (somente SUPERADMIN)
+
+**curl:**
+
+```bash
+curl -X GET http://localhost:3000/api-keys \
+  -H "X-API-Key: sk-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2" \
+  -H "Authorization: Bearer <superadminAccessToken>"
+```
+
+**Resposta 200 OK:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "c5d8e3f4-7a6b-4c8d-9e0f-1a2b3c4d5e6f",
+      "name": "App React Production",
+      "prefix": "sk-a1b2c3d",
+      "scopes": ["read:users", "write:users"],
+      "lastUsedAt": "2026-03-11T14:30:00.000Z",
+      "expiresAt": "2027-01-01T00:00:00.000Z",
+      "revoked": false,
+      "createdAt": "2026-03-11T12:00:00.000Z"
+    }
+  ],
+  "message": "API Keys listadas com sucesso"
+}
+```
+
+---
+
+### Revogar API Key — `DELETE /api-keys/:id` (somente SUPERADMIN)
+
+**curl:**
+
+```bash
+curl -X DELETE http://localhost:3000/api-keys/c5d8e3f4-7a6b-4c8d-9e0f-1a2b3c4d5e6f \
+  -H "X-API-Key: sk-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2" \
+  -H "Authorization: Bearer <superadminAccessToken>"
+```
+
+**JavaScript (Axios):**
+
+```js
+await axios.delete(`/api-keys/${apiKeyId}`, {
+  headers: {
+    "X-API-Key": process.env.API_KEY,
+    Authorization: `Bearer ${superadminAccessToken}`,
+  },
+});
+// Resposta 204 — sem body. Chave imediatamente revogada.
 ```
 
 ---

@@ -4,16 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import useAuthStore from "@/features/auth/store/authStore";
 import { useLogout } from "@/features/auth/hooks/useAuth";
-
-const navLinks = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/users", label: "Usuários" },
-];
+import { ROLE_LABELS } from "@/shared/constants";
 
 function Navbar() {
   const user = useAuthStore((state) => state.user);
   const { handleLogout, loading } = useLogout();
   const pathname = usePathname();
+  const isAdminOrSuperAdmin = user?.role === "ADMIN" || user?.role === "SUPERADMIN";
+
+  const navLinks = [
+    { href: "/dashboard", label: "Dashboard" },
+    ...(isAdminOrSuperAdmin ? [{ href: "/users", label: "Usuários" }] : []),
+  ];
 
   return (
     <nav className="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between">
@@ -40,7 +42,7 @@ function Navbar() {
         {user && (
           <div className="text-right">
             <p className="text-sm font-medium text-gray-800">{user.name}</p>
-            <p className="text-xs text-gray-400">{user.role === "ADMIN" ? "Administrador" : "Usuário"}</p>
+            <p className="text-xs text-gray-400">{ROLE_LABELS[user.role] ?? user.role}</p>
           </div>
         )}
         <button

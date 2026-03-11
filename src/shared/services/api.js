@@ -5,6 +5,7 @@ const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000",
   headers: {
     "Content-Type": "application/json",
+    "X-API-Key": process.env.NEXT_PUBLIC_API_KEY ?? "",
   },
 });
 
@@ -57,7 +58,7 @@ api.interceptors.response.use(
         const { data } = await axios.post(
           `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000"}/auth/refresh`,
           { refreshToken },
-          { headers: { "Content-Type": "application/json" } }
+          { headers: { "Content-Type": "application/json", "X-API-Key": process.env.NEXT_PUBLIC_API_KEY ?? "" } }
         );
         const { accessToken: newAccessToken, refreshToken: newRefreshToken } = data.data;
         useAuthStore.getState().setUser(user, { accessToken: newAccessToken, refreshToken: newRefreshToken });

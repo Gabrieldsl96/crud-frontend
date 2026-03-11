@@ -1,7 +1,18 @@
 # 📚 Documentação da API — API de Usuários
 
-> **Base URL:** `http://localhost:3000` > **Autenticação:** Bearer Token (JWT) no header `Authorization: Bearer <accessToken>` > **Documentação interativa:** `http://localhost:3000/api-docs` (apenas desenvolvimento)
+> **Base URL:** `http://localhost:3000` > **Documentação interativa:** `http://localhost:3000/api-docs` (apenas desenvolvimento)
 > **Schema OpenAPI:** `http://localhost:3000/swagger.json`
+
+### Modelo de autenticação em 2 camadas
+
+Toda requisição à API passa por duas verificações independentes:
+
+| Camada          | Header                        | Propósito                                                                                                                                                                                       |
+| --------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1 — App**     | `X-API-Key: sk-<key>`         | Identifica a **aplicação** (frontend, app mobile, backend parceiro) que está fazendo a chamada. Obrigatória em **todos** os endpoints exceto `/health`, `/ready`, `/metrics` e `/swagger.json`. |
+| **2 — Usuário** | `Authorization: Bearer <jwt>` | Identifica **quem** está logado. Obrigatória apenas nas rotas protegidas (todas exceto `/auth/register` e `/auth/login`).                                                                       |
+
+> **Nota:** A API Key não substitui o JWT. Ambos são necessários juntos nas rotas protegidas.
 
 ---
 
@@ -19,6 +30,7 @@
   - [DELETE /users/:id](#delete-usersid)
 - [Health & Metrics](#health--metrics)
 - [Webhooks](#webhooks)
+- [API Keys](#api-keys)
 - [Roles e Permissões](#roles-e-permissões)
 
 ---
@@ -27,9 +39,14 @@
 
 ### POST `/auth/register`
 
-Registra um novo usuário. A role pode ser `USER` (padrão) ou `ADMIN`.
+Registra um novo usuário. **Sempre cria com role `USER`** — o campo `role` é ignorado. Requer X-API-Key para identificar a aplicação, mas **não requer JWT**.
 
-**Headers:** `Content-Type: application/json`
+**Headers:**
+
+| Header         | Obrigatório | Descrição            |
+| -------------- | ----------- | -------------------- |
+| `X-API-Key`    | ✅          | API Key da aplicação |
+| `Content-Type` | ✅          | `application/json`   |
 
 **Body:**
 
@@ -37,8 +54,7 @@ Registra um novo usuário. A role pode ser `USER` (padrão) ou `ADMIN`.
 {
   "name": "João Silva",
   "email": "joao@email.com",
-  "password": "Senha@Forte123",
-  "role": "USER"
+  "password": "Senha@Forte123"
 }
 ```
 
@@ -47,7 +63,6 @@ Registra um novo usuário. A role pode ser `USER` (padrão) ou `ADMIN`.
 | `name`     | `string` | ✅          | Mínimo 2, máximo 100 caracteres                                                              |
 | `email`    | `string` | ✅          | E-mail válido                                                                                |
 | `password` | `string` | ✅          | Mínimo 8 chars, deve conter maiúscula, minúscula, número e caractere especial (`@$!%*?&_-#`) |
-| `role`     | `string` | ❌          | `USER` ou `ADMIN` — padrão: `USER`                                                           |
 
 **Respostas:**
 
@@ -55,6 +70,7 @@ Registra um novo usuário. A role pode ser `USER` (padrão) ou `ADMIN`.
 | ------ | --------------------------------------- |
 | `201`  | Usuário criado com sucesso              |
 | `400`  | Dados inválidos (validação Zod)         |
+| `401`  | X-API-Key ausente ou inválida           |
 | `409`  | E-mail já cadastrado                    |
 | `429`  | Rate limit atingido (10 req/min por IP) |
 
@@ -104,9 +120,14 @@ Registra um novo usuário. A role pode ser `USER` (padrão) ou `ADMIN`.
 
 ### POST `/auth/login`
 
-Autentica o usuário e retorna access token (15min) e refresh token (7d).
+Autentica o usuário e retorna access token (15min) e refresh token (7d). Requer X-API-Key, mas **não requer JWT**.
 
-**Headers:** `Content-Type: application/json`
+**Headers:**
+
+| Header         | Obrigatório | Descrição            |
+| -------------- | ----------- | -------------------- |
+| `X-API-Key`    | ✅          | API Key da aplicação |
+| `Content-Type` | ✅          | `application/json`   |
 
 **Body:**
 
@@ -119,12 +140,12 @@ Autentica o usuário e retorna access token (15min) e refresh token (7d).
 
 **Respostas:**
 
-| Status | Descrição                               |
-| ------ | --------------------------------------- |
-| `200`  | Login realizado com sucesso             |
-| `400`  | Dados inválidos                         |
-| `401`  | Credenciais inválidas                   |
-| `429`  | Rate limit atingido (10 req/min por IP) |
+| Status | Descrição                                           |
+| ------ | --------------------------------------------------- |
+| `200`  | Login realizado com sucesso                         |
+| `400`  | Dados inválidos                                     |
+| `401`  | X-API-Key ausente/inválida ou credenciais inválidas |
+| `429`  | Rate limit atingido (10 req/min por IP)             |
 
 **Resposta 200:**
 
@@ -161,6 +182,13 @@ Autentica o usuário e retorna access token (15min) e refresh token (7d).
 
 Renova o access token usando o refresh token. O refresh token anterior é invalidado e um novo é emitido.
 
+**Headers:**
+
+| Header         | Obrigatório | Descrição            |
+| -------------- | ----------- | -------------------- |
+| `X-API-Key`    | ✅          | API Key da aplicação |
+| `Content-Type` | ✅          | `application/json`   |
+
 **Body:**
 
 ```json
@@ -171,11 +199,11 @@ Renova o access token usando o refresh token. O refresh token anterior é invali
 
 **Respostas:**
 
-| Status | Descrição                            |
-| ------ | ------------------------------------ |
-| `200`  | Tokens renovados com sucesso         |
-| `400`  | RefreshToken ausente                 |
-| `401`  | Token inválido, expirado ou revogado |
+| Status | Descrição                                             |
+| ------ | ----------------------------------------------------- |
+| `200`  | Tokens renovados com sucesso                          |
+| `400`  | RefreshToken ausente                                  |
+| `401`  | X-API-Key ausente/inválida ou token expirado/revogado |
 
 **Resposta 200:**
 
@@ -195,18 +223,23 @@ Renova o access token usando o refresh token. O refresh token anterior é invali
 
 ### POST `/auth/logout`
 
-> 🔒 Requer autenticação
+> 🔒 Requer X-API-Key + JWT
 
 Encerra a sessão do usuário revogando o refresh token armazenado.
 
-**Headers:** `Authorization: Bearer <accessToken>`
+**Headers:**
+
+| Header          | Obrigatório | Descrição              |
+| --------------- | ----------- | ---------------------- |
+| `X-API-Key`     | ✅          | API Key da aplicação   |
+| `Authorization` | ✅          | `Bearer <accessToken>` |
 
 **Respostas:**
 
-| Status | Descrição                    |
-| ------ | ---------------------------- |
-| `200`  | Logout realizado com sucesso |
-| `401`  | Token ausente ou inválido    |
+| Status | Descrição                                          |
+| ------ | -------------------------------------------------- |
+| `200`  | Logout realizado com sucesso                       |
+| `401`  | X-API-Key ausente/inválida ou JWT ausente/inválido |
 
 **Resposta 200:**
 
@@ -224,11 +257,16 @@ Encerra a sessão do usuário revogando o refresh token armazenado.
 
 ### GET `/users`
 
-> 🔒 Requer autenticação | 🛡️ Somente ADMIN
+> 🔒 Requer X-API-Key + JWT | 🛡️ Somente ADMIN ou SUPERADMIN
 
 Lista todos os usuários com paginação.
 
-**Headers:** `Authorization: Bearer <accessToken>`
+**Headers:**
+
+| Header          | Obrigatório | Descrição              |
+| --------------- | ----------- | ---------------------- |
+| `X-API-Key`     | ✅          | API Key da aplicação   |
+| `Authorization` | ✅          | `Bearer <accessToken>` |
 
 **Query Params:**
 
@@ -239,11 +277,11 @@ Lista todos os usuários com paginação.
 
 **Respostas:**
 
-| Status | Descrição                         |
-| ------ | --------------------------------- |
-| `200`  | Lista retornada com sucesso       |
-| `401`  | Token ausente ou inválido         |
-| `403`  | Acesso negado — requer role ADMIN |
+| Status | Descrição                                          |
+| ------ | -------------------------------------------------- |
+| `200`  | Lista retornada com sucesso                        |
+| `401`  | X-API-Key ausente/inválida ou JWT ausente/inválido |
+| `403`  | Acesso negado — requer role ADMIN ou SUPERADMIN    |
 
 **Resposta 200:**
 
@@ -274,11 +312,16 @@ Lista todos os usuários com paginação.
 
 ### GET `/users/:id`
 
-> 🔒 Requer autenticação
+> 🔒 Requer X-API-Key + JWT
 
 Busca um usuário específico pelo ID. Qualquer usuário autenticado pode acessar qualquer perfil.
 
-**Headers:** `Authorization: Bearer <accessToken>`
+**Headers:**
+
+| Header          | Obrigatório | Descrição              |
+| --------------- | ----------- | ---------------------- |
+| `X-API-Key`     | ✅          | API Key da aplicação   |
+| `Authorization` | ✅          | `Bearer <accessToken>` |
 
 **Params:** `id` — UUID do usuário
 
@@ -320,16 +363,23 @@ Busca um usuário específico pelo ID. Qualquer usuário autenticado pode acessa
 
 ### PUT `/users/:id`
 
-> 🔒 Requer autenticação
+> 🔒 Requer X-API-Key + JWT
 
 Atualiza dados de um usuário. Ao menos um campo deve ser informado.
 
 **Regras de autorização:**
 
 - **USER:** só pode editar a própria conta; não pode alterar `role`
-- **ADMIN:** pode editar qualquer usuário e alterar `role`
+- **ADMIN:** pode editar qualquer usuário e alterar `role` (exceto para `SUPERADMIN`)
+- **SUPERADMIN:** pode editar qualquer usuário e atribuir qualquer `role`, incluindo `SUPERADMIN`
 
-**Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+**Headers:**
+
+| Header          | Obrigatório | Descrição              |
+| --------------- | ----------- | ---------------------- |
+| `X-API-Key`     | ✅          | API Key da aplicação   |
+| `Authorization` | ✅          | `Bearer <accessToken>` |
+| `Content-Type`  | ✅          | `application/json`     |
 
 **Params:** `id` — UUID do usuário
 
@@ -344,12 +394,12 @@ Atualiza dados de um usuário. Ao menos um campo deve ser informado.
 }
 ```
 
-| Campo      | Tipo     | Obrigatório | Restrição                 |
-| ---------- | -------- | ----------- | ------------------------- |
-| `name`     | `string` | ❌          | Mín: 2, máx: 100          |
-| `email`    | `string` | ❌          | E-mail válido e único     |
-| `password` | `string` | ❌          | Mesmas regras do registro |
-| `role`     | `string` | ❌          | Apenas ADMIN pode alterar |
+| Campo      | Tipo     | Obrigatório | Restrição                                                              |
+| ---------- | -------- | ----------- | ---------------------------------------------------------------------- |
+| `name`     | `string` | ❌          | Mín: 2, máx: 100                                                       |
+| `email`    | `string` | ❌          | E-mail válido e único                                                  |
+| `password` | `string` | ❌          | Mesmas regras do registro                                              |
+| `role`     | `string` | ❌          | `USER`, `ADMIN` ou `SUPERADMIN` — apenas ADMIN/SUPERADMIN pode alterar |
 
 **Respostas:**
 
@@ -383,16 +433,21 @@ Atualiza dados de um usuário. Ao menos um campo deve ser informado.
 
 ### DELETE `/users/:id`
 
-> 🔒 Requer autenticação
+> 🔒 Requer X-API-Key + JWT
 
 Remove um usuário do sistema.
 
 **Regras de autorização:**
 
 - **USER:** só pode deletar a própria conta
-- **ADMIN:** pode deletar qualquer usuário
+- **ADMIN / SUPERADMIN:** pode deletar qualquer usuário
 
-**Headers:** `Authorization: Bearer <accessToken>`
+**Headers:**
+
+| Header          | Obrigatório | Descrição              |
+| --------------- | ----------- | ---------------------- |
+| `X-API-Key`     | ✅          | API Key da aplicação   |
+| `Authorization` | ✅          | `Bearer <accessToken>` |
 
 **Params:** `id` — UUID do usuário
 
@@ -536,16 +591,156 @@ const signature = crypto
 
 ---
 
+## API Keys
+
+> 🔐 Requer X-API-Key + JWT com role **SUPERADMIN**.
+
+API Keys identificam **aplicações** (frontend, app mobile, backend parceiro) perante a API. Apenas o SUPERADMIN pode criar, listar e revogar chaves. A chave criada é distribuída para o app e incluída em **todas** as requisições no header `X-API-Key`.
+
+**Como funciona:**
+
+1. SUPERADMIN faz login e obtém um JWT
+2. SUPERADMIN cria uma API Key via `POST /api-keys`
+3. A chave raw (`sk-...`) é exibida **uma única vez** — armazene-a com segurança
+4. Distribua a chave para a aplicação frontend/mobile: ela deve enviar `X-API-Key: sk-<key>` em **toda** requisição
+5. Para revogar, chame `DELETE /api-keys/:id`
+
+---
+
+### POST `/api-keys`
+
+> 🔒 Requer X-API-Key + JWT com role **SUPERADMIN**
+
+Cria uma nova API Key.
+
+**Headers:**
+
+| Header          | Obrigatório | Descrição                                  |
+| --------------- | ----------- | ------------------------------------------ |
+| `X-API-Key`     | ✅          | API Key existente (do próprio SUPERADMIN)  |
+| `Authorization` | ✅          | `Bearer <accessToken>` com role SUPERADMIN |
+
+**Body:**
+
+```json
+{
+  "name": "App React Production",
+  "scopes": ["read:users", "write:users"],
+  "expiresAt": "2027-01-01T00:00:00.000Z"
+}
+```
+
+| Campo       | Tipo     | Obrigatório | Descrição                       |
+| ----------- | -------- | ----------- | ------------------------------- |
+| `name`      | `string` | ✅          | Nome da key (2–100 chars)       |
+| `scopes`    | `array`  | ✅          | `["read:users", "write:users"]` |
+| `expiresAt` | `string` | ❌          | Data ISO 8601 de expiração      |
+
+**Respostas:**
+
+| Status | Descrição                                          |
+| ------ | -------------------------------------------------- |
+| `201`  | Key criada — campo `key` retorna a chave raw       |
+| `400`  | Dados inválidos                                    |
+| `401`  | X-API-Key ausente/inválida ou JWT ausente/inválido |
+| `403`  | Role insuficiente (requer SUPERADMIN)              |
+
+**Resposta 201:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "c5d8e3f4-7a6b-4c8d-9e0f-1a2b3c4d5e6f",
+    "name": "App React Production",
+    "key": "sk-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2",
+    "prefix": "sk-a1b2c3d",
+    "scopes": ["read:users", "write:users"],
+    "expiresAt": "2027-01-01T00:00:00.000Z",
+    "revoked": false,
+    "createdAt": "2026-03-11T12:00:00.000Z"
+  },
+  "message": "API Key criada com sucesso. Guarde a chave agora — ela não será exibida novamente."
+}
+```
+
+> ⚠️ O campo `key` (ão raw) só aparece nesta resposta. Armazene-o em local seguro.
+
+---
+
+### GET `/api-keys`
+
+> 🔒 Requer X-API-Key + JWT com role **SUPERADMIN**
+
+Lista todas as API Keys. Não exibe o hash nem a chave raw.
+
+**Headers:**
+
+| Header          | Obrigatório | Descrição                                  |
+| --------------- | ----------- | ------------------------------------------ |
+| `X-API-Key`     | ✅          | API Key da aplicação                       |
+| `Authorization` | ✅          | `Bearer <accessToken>` com role SUPERADMIN |
+
+**Resposta 200:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "c5d8e3f4-7a6b-4c8d-9e0f-1a2b3c4d5e6f",
+      "name": "App React Production",
+      "prefix": "sk-a1b2c3d",
+      "scopes": ["read:users", "write:users"],
+      "lastUsedAt": "2026-03-11T14:30:00.000Z",
+      "expiresAt": "2027-01-01T00:00:00.000Z",
+      "revoked": false,
+      "createdAt": "2026-03-11T12:00:00.000Z"
+    }
+  ],
+  "message": "API Keys listadas com sucesso"
+}
+```
+
+---
+
+### DELETE `/api-keys/:id`
+
+> 🔒 Requer X-API-Key + JWT com role **SUPERADMIN**
+
+Revoga definitivamente uma API Key. A revogação é imediata — a chave para de funcionar.
+
+**Headers:**
+
+| Header          | Obrigatório | Descrição                                  |
+| --------------- | ----------- | ------------------------------------------ |
+| `X-API-Key`     | ✅          | API Key da aplicação                       |
+| `Authorization` | ✅          | `Bearer <accessToken>` com role SUPERADMIN |
+
+| Status | Descrição                                          |
+| ------ | -------------------------------------------------- |
+| `204`  | Chave revogada (sem body)                          |
+| `401`  | X-API-Key ausente/inválida ou JWT ausente/inválido |
+| `403`  | Role insuficiente (requer SUPERADMIN)              |
+| `404`  | Key não encontrada                                 |
+
+---
+
 ## Roles e Permissões
 
-| Endpoint              | USER                   | ADMIN                   |
-| --------------------- | ---------------------- | ----------------------- |
-| `POST /auth/register` | ✅                     | ✅                      |
-| `POST /auth/login`    | ✅                     | ✅                      |
-| `POST /auth/refresh`  | ✅                     | ✅                      |
-| `POST /auth/logout`   | ✅                     | ✅                      |
-| `GET /users`          | ❌                     | ✅                      |
-| `GET /users/:id`      | ✅ (qualquer)          | ✅ (qualquer)           |
-| `PUT /users/:id`      | ✅ (próprio, sem role) | ✅ (qualquer, com role) |
-| `DELETE /users/:id`   | ✅ (próprio)           | ✅ (qualquer)           |
-| `POST /webhooks`      | N/A (token externo)    | N/A (token externo)     |
+> Todos os endpoints abaixo (exceto `/health`, `/ready`, `/metrics`, `/swagger.json`) também requerem `X-API-Key` válida.
+
+| Endpoint               | USER                   | ADMIN                         | SUPERADMIN                   |
+| ---------------------- | ---------------------- | ----------------------------- | ---------------------------- |
+| `POST /auth/register`  | ✅ (apenas X-API-Key)  | ✅ (apenas X-API-Key)         | ✅ (apenas X-API-Key)        |
+| `POST /auth/login`     | ✅ (apenas X-API-Key)  | ✅ (apenas X-API-Key)         | ✅ (apenas X-API-Key)        |
+| `POST /auth/refresh`   | ✅ (X-API-Key + JWT)   | ✅ (X-API-Key + JWT)          | ✅ (X-API-Key + JWT)         |
+| `POST /auth/logout`    | ✅ (X-API-Key + JWT)   | ✅ (X-API-Key + JWT)          | ✅ (X-API-Key + JWT)         |
+| `GET /users`           | ❌                     | ✅                            | ✅                           |
+| `GET /users/:id`       | ✅ (qualquer)          | ✅ (qualquer)                 | ✅ (qualquer)                |
+| `PUT /users/:id`       | ✅ (próprio, sem role) | ✅ (qualquer, role até ADMIN) | ✅ (qualquer, qualquer role) |
+| `DELETE /users/:id`    | ✅ (próprio)           | ✅ (qualquer)                 | ✅ (qualquer)                |
+| `POST /webhooks`       | N/A (HMAC)             | N/A (HMAC)                    | N/A (HMAC)                   |
+| `POST /api-keys`       | ❌                     | ❌                            | ✅ (X-API-Key + JWT)         |
+| `GET /api-keys`        | ❌                     | ❌                            | ✅ (X-API-Key + JWT)         |
+| `DELETE /api-keys/:id` | ❌                     | ❌                            | ✅ (X-API-Key + JWT)         |

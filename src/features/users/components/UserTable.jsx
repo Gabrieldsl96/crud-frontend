@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import UserCard from "./UserCard";
+import UserCreateForm from "./UserCreateForm";
 import Modal from "@/shared/components/Modal";
 import Button from "@/shared/components/Button";
 import UserForm from "./UserForm";
@@ -15,7 +16,8 @@ import useAuthStore from "@/features/auth/store/authStore";
  */
 export default function UserTable() {
   const currentUser = useAuthStore((state) => state.user);
-  const isAdmin = currentUser?.role === "ADMIN";
+  const isSuperAdmin = currentUser?.role === "SUPERADMIN";
+  const isAdmin = currentUser?.role === "ADMIN" || isSuperAdmin;
 
   const [page, setPage] = useState(1);
   const { data, isLoading, isError } = useUsers({ page, limit: 20 });
@@ -23,10 +25,13 @@ export default function UserTable() {
   const selectedUser = useUsersStore((state) => state.selectedUser);
   const isEditModalOpen = useUsersStore((state) => state.isEditModalOpen);
   const isDeleteModalOpen = useUsersStore((state) => state.isDeleteModalOpen);
+  const isCreateModalOpen = useUsersStore((state) => state.isCreateModalOpen);
   const openEditModal = useUsersStore((state) => state.openEditModal);
   const closeEditModal = useUsersStore((state) => state.closeEditModal);
   const openDeleteModal = useUsersStore((state) => state.openDeleteModal);
   const closeDeleteModal = useUsersStore((state) => state.closeDeleteModal);
+  const openCreateModal = useUsersStore((state) => state.openCreateModal);
+  const closeCreateModal = useUsersStore((state) => state.closeCreateModal);
 
   const { mutate: deleteUser, isPending: isDeleting } = useDeleteUser();
 
@@ -55,12 +60,21 @@ export default function UserTable() {
     );
   }
 
-  const users = data?.users ?? [];
+  const allUsers = data?.users ?? [];
+  // Oculta SUPERADMINs para quem não é SUPERADMIN
+  const users = isSuperAdmin ? allUsers : allUsers.filter((u) => u.role !== "SUPERADMIN");
   const totalPages = data?.totalPages ?? 1;
 
   return (
     <ErrorBoundary>
       <div className="flex flex-col gap-4">
+        {isAdmin && (
+          <div className="flex justify-end">
+            <Button onClick={openCreateModal}>
+              + Cadastrar usuário
+            </Button>
+          </div>
+        )}
         {users.length === 0 ? (
           <div className="text-center py-16 text-gray-400">
             <p>Nenhum usuário encontrado.</p>
@@ -106,6 +120,18 @@ export default function UserTable() {
           </div>
         )}
       </div>
+
+      {/* Modal de criação */}
+      <Modal
+        isOpen={isCreateModalOpen}
+        onClose={closeCreateModal}
+        title="Cadastrar usuário"
+      >
+        <UserCreateForm
+          onSuccess={closeCreateModal}
+          onCancel={closeCreateModal}
+        />
+      </Modal>
 
       {/* Modal de edição */}
       <Modal

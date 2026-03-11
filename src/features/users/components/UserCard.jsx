@@ -23,7 +23,9 @@ export default function UserCard({ user, onEdit, onDelete, canEdit, canDelete })
         </div>
         <span
           className={`text-xs font-medium px-2 py-1 rounded-full ${
-            user.role === "ADMIN"
+            user.role === "SUPERADMIN"
+              ? "bg-red-100 text-red-700"
+              : user.role === "ADMIN"
               ? "bg-purple-100 text-purple-700"
               : "bg-blue-100 text-blue-700"
           }`}

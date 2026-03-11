@@ -22,11 +22,12 @@ export async function login(credentials) {
 }
 
 /**
- * Renova o access token usando o refresh token armazenado no cookie.
- * @returns {Promise<void>}
+ * Renova o access token usando o refresh token armazenado.
+ * @param {string} token - Refresh token atual
+ * @returns {Promise<{ accessToken: string, refreshToken: string, expiresIn: number }>}
  */
-export async function refreshToken() {
-  const response = await api.post("/auth/refresh");
+export async function refreshToken(token) {
+  const response = await api.post("/auth/refresh", { refreshToken: token });
   return response.data.data;
 }
 
