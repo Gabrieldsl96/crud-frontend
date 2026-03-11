@@ -60,10 +60,11 @@ Formulário de autenticação do usuário.
 
 **Integração com a API:**
 
-- `POST /auth/login` — envia credenciais, recebe cookies httpOnly (`token`, `refreshToken`)
-- Sucesso (200): salva dados do usuário no Zustand, redireciona para `/dashboard`
+- `POST /auth/login` — envia credenciais, recebe `{ user, accessToken, refreshToken }` no body
+- Sucesso (200): salva `accessToken` + `refreshToken` no Zustand (`sessionStorage`), seta cookie `accessToken` para o middleware, redireciona para `/dashboard`
 - Erro 401: exibe "E-mail ou senha inválidos."
 - Erro 429: exibe "Muitas tentativas. Tente novamente em 1 minuto."
+- Sem resposta (rede): exibe "Não foi possível conectar ao servidor."
 
 ---
 
@@ -90,6 +91,7 @@ Formulário de criação de conta.
 - `POST /auth/register` — cria conta com role `USER`, redireciona para `/login?registered=true`
 - Erro 409: exibe "E-mail já cadastrado."
 - Erro 400: exibe erros de campo retornados pela API
+- Sem resposta (rede): exibe "Não foi possível conectar ao servidor."
 
 ---
 
@@ -171,11 +173,12 @@ Todas as chamadas HTTP passam pelo cliente Axios em `src/shared/services/api.js`
 
 ### Interceptors configurados
 
-| Interceptor     | Comportamento                                                         |
-| --------------- | --------------------------------------------------------------------- |
-| Request         | Cookie httpOnly é enviado automaticamente com `withCredentials: true` |
-| Response (401)  | Chama `POST /auth/refresh` e repete a request original (1x)           |
-| Response (erro) | Rejeita a promise para tratamento no hook/serviço                     |
+| Interceptor     | Comportamento                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| Request         | Injeta `Authorization: Bearer <accessToken>` lido do Zustand (`authStore.getState()`)      |
+| Response (401)  | Envia `{ refreshToken }` no body para `POST /auth/refresh`, atualiza o store e repete (1x) |
+| Response (401)  | Rotas `/auth/*` ignoradas no interceptor — erros de credenciais propagam diretamente       |
+| Response (erro) | Rejeita a promise para tratamento no hook/serviço                                          |
 
 ### Endpoints consumidos
 

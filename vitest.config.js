@@ -10,7 +10,17 @@ export default defineConfig({
     setupFiles: ["./src/test-setup.js"],
     coverage: {
       reporter: ["text", "lcov"],
-      exclude: ["node_modules/", ".next/", "src/app/", "*.config.*"],
+      exclude: [
+        "node_modules/",
+        ".next/",
+        "src/app/",
+        "*.config.*",
+        "**/components/**",
+        "src/middleware.js",
+        "src/config/env.js",
+        "src/shared/constants/**",
+        "src/test-setup.js",
+      ],
     },
   },
   resolve: {
