@@ -33,9 +33,11 @@ export function useRegister() {
       await register({ name, email, password, role: "USER" });
       router.push("/login?registered=true");
     } catch (err) {
-      if (err.response?.status === 409) {
+      if (!err.response) {
+        setError("Não foi possível conectar ao servidor. Tente novamente.");
+      } else if (err.response.status === 409) {
         setError("E-mail já cadastrado.");
-      } else if (err.response?.status === 400) {
+      } else if (err.response.status === 400) {
         const details = err.response.data?.details;
         if (details?.length > 0) {
           const mapped = {};

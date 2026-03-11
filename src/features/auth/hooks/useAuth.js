@@ -36,7 +36,9 @@ export function useLogin() {
       document.cookie = `accessToken=${data.accessToken}; path=/; SameSite=Strict`;
       router.push("/dashboard");
     } catch (err) {
-      if (err.response?.status === 429) {
+      if (!err.response) {
+        setError("Não foi possível conectar ao servidor. Tente novamente.");
+      } else if (err.response.status === 429) {
         setError("Muitas tentativas. Tente novamente em 1 minuto.");
       } else {
         setError(err.response?.data?.error ?? "E-mail ou senha inválidos.");
