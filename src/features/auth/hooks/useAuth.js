@@ -32,7 +32,8 @@ export function useLogin() {
       setLoading(true);
       setError(null);
       const data = await login({ email, password });
-      setUser(data.user);
+      setUser(data.user, { accessToken: data.accessToken, refreshToken: data.refreshToken });
+      document.cookie = `accessToken=${data.accessToken}; path=/; SameSite=Strict`;
       router.push("/dashboard");
     } catch (err) {
       if (err.response?.status === 429) {
@@ -65,6 +66,7 @@ export function useLogout() {
       // ignora erros de rede no logout
     } finally {
       clearUser();
+      document.cookie = "accessToken=; path=/; max-age=0";
       setLoading(false);
       router.push("/login");
     }

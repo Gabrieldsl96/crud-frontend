@@ -1,16 +1,22 @@
 import axios from "axios";
+import useAuthStore from "@/features/auth/store/authStore";
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000",
-  withCredentials: true, // envia cookies httpOnly automaticamente
   headers: {
     "Content-Type": "application/json",
   },
 });
 
-// Interceptor de request — cookie httpOnly é enviado automaticamente pelo browser
+// Interceptor de request — adiciona Authorization: Bearer <accessToken>
 api.interceptors.request.use(
-  (config) => config,
+  (config) => {
+    const { accessToken } = useAuthStore.getState();
+    if (accessToken) {
+      config.headers.Authorization = `Bearer ${accessToken}`;
+    }
+    return config;
+  },
   (error) => Promise.reject(error)
 );
 
@@ -47,11 +53,17 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        await axios.post(
+        const { refreshToken, user } = useAuthStore.getState();
+        const { data } = await axios.post(
           `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000"}/auth/refresh`,
-          {},
-          { withCredentials: true }
+          { refreshToken },
+          { headers: { "Content-Type": "application/json" } }
         );
+        const { accessToken: newAccessToken, refreshToken: newRefreshToken } = data.data;
+        useAuthStore.getState().setUser(user, { accessToken: newAccessToken, refreshToken: newRefreshToken });
+        if (typeof document !== "undefined") {
+          document.cookie = `accessToken=${newAccessToken}; path=/; SameSite=Strict`;
+        }
         processQueue(null);
         return api(originalRequest);
       } catch (refreshError) {
