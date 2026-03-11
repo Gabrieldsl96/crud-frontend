@@ -1,5 +1,6 @@
 "use client";
 
+import { use } from "react";
 import { useUser, useUpdateUser } from "@/features/users/hooks/useUsers";
 import { useDeleteUser } from "@/features/users/hooks/useUsers";
 import useAuthStore from "@/features/auth/store/authStore";
@@ -14,10 +15,10 @@ import { useRouter } from "next/navigation";
 
 /**
  * Perfil individual de um usuário.
- * @param {{ params: { id: string } }} props
+ * @param {{ params: Promise<{ id: string }> }} props
  */
 export default function UserProfilePage({ params }) {
-  const { id } = params;
+  const { id } = use(params);
   const currentUser = useAuthStore((state) => state.user);
   const isAdmin = currentUser?.role === "ADMIN";
   const isOwnProfile = currentUser?.id === id;
