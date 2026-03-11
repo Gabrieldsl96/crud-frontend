@@ -1,0 +1,40 @@
+# Dependencias
+node_modules/
+.pnp
+.pnp.js
+
+# Build e cache do Next.js
+.next/
+out/
+build/
+dist/
+
+# Ambiente — NUNCA versionar
+.env.local
+.env.*.local
+.env
+
+# Copilot instructions — NUNCA versionar
+copilot-instructions.md
+.github/copilot-instructions.md
+
+# Cobertura de testes
+coverage/
+.nyc_output/
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDE e sistema operacional
+.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Vercel / deploy
+.vercel
+
+# TypeScript (se migrar)
+*.tsbuildinfo
+next-env.d.ts
